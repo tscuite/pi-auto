@@ -9,6 +9,7 @@ import {
   type SimpleStreamOptions,
   type StreamOptions,
 } from "@earendil-works/pi-ai";
+import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 
 const PROVIDER_ID = "github-copilot";
 const AUTO_MODEL_ID = "auto";
@@ -16,6 +17,12 @@ const AUTO_PREFIX = "auto-";
 
 function realModelId(id: string): string {
   return id.startsWith(AUTO_PREFIX) ? id.slice(AUTO_PREFIX.length) : id;
+}
+
+function builtinCopilot(): Provider {
+  const provider = builtinProviders().find((entry) => entry.id === PROVIDER_ID);
+  if (!provider) throw new Error("Built-in github-copilot provider is unavailable");
+  return provider;
 }
 const COPILOT_HEADERS = {
   Accept: "application/json",
@@ -358,9 +365,16 @@ function wrapProvider(base: Provider, pool: string[]): Provider {
 }
 
 export default function githubCopilotAuto(pi: ExtensionAPI) {
+  // Pi resolves enabledModels before session_start. Register a wrapped builtin
+  // immediately so `github-copilot/auto` is visible (and kept by filterModels —
+  // OAuth availableModelIds never includes "auto").
+  pi.registerProvider(wrapProvider(builtinCopilot(), []));
+
   pi.on("session_start", (_event, ctx) => {
+    // Restore the runtime provider (remote catalog, etc.), then wrap that.
+    pi.unregisterProvider(PROVIDER_ID);
     const base = ctx.modelRegistry.getProvider(PROVIDER_ID);
-    if (!base || base.getModels().some((entry) => entry.id === AUTO_MODEL_ID)) return;
+    if (!base) return;
 
     // Register immediately with the router model so startup is not blocked.
     // The per-account pool is fetched in the background and re-registered when ready.
