@@ -1,7 +1,7 @@
 {
-  "name": "pi-copilot-auto",
-  "version": "0.1.0",
-  "description": "GitHub Copilot Auto model routing for the pi coding agent",
+  "name": "pi-auto",
+  "version": "0.2.0",
+  "description": "Auto model routing for the pi coding agent: Copilot Auto (github-copilot/auto) and the auto/auto classifier router",
   "keywords": [
     "copilot",
     "github-copilot",
@@ -9,15 +9,15 @@
     "pi-extension",
     "pi-package"
   ],
-  "homepage": "https://github.com/asp345/pi-copilot-auto#readme",
+  "homepage": "https://github.com/tscuite/pi-auto#readme",
   "bugs": {
-    "url": "https://github.com/asp345/pi-copilot-auto/issues"
+    "url": "https://github.com/tscuite/pi-auto/issues"
   },
   "license": "MIT",
   "author": "Chanyeong Lim",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/asp345/pi-copilot-auto.git"
+    "url": "git+https://github.com/tscuite/pi-auto.git"
   },
   "files": [
     "src",
@@ -30,13 +30,14 @@
   },
   "scripts": {
     "audit": "npm audit --omit=dev --audit-level=high",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run smoke",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run smoke",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings src",
     "pack:check": "npm pack --dry-run",
     "prepublishOnly": "npm run check",
     "smoke": "pi -e . --list-models > /dev/null",
+    "test": "node --test \"tests/**/*.test.mjs\"",
     "typecheck": "tsc"
   },
   "devDependencies": {

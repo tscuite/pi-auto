@@ -1,48 +1,68 @@
-# pi-copilot-auto
+# pi-auto
 
-A [pi](https://github.com/earendil-works/pi) extension that adds GitHub Copilot's Auto model routing to the built-in `github-copilot` provider.
+A [pi](https://github.com/earendil-works/pi) extension with both Auto models in one package.
 
-The extension adds:
-
-- `github-copilot/auto`, which asks Copilot to select a model for each user turn.
-- `github-copilot/auto-<model-id>` entries for models in the account's Auto pool. These entries keep the Auto session protocol while forcing a specific pool model.
-- Automatic forwarding to the selected model's native API format, including Anthropic Messages, OpenAI Responses, and OpenAI Completions.
-
-## Requirements
-
-- pi 0.82.0 or later.
-- A GitHub account with an active Copilot plan.
-- Authentication for pi's built-in `github-copilot` provider.
-
-Authenticate in pi with `/login`, then select **GitHub Copilot**.
+- **`github-copilot/auto`** — GitHub Copilot's Auto model routing on the built-in `github-copilot` provider (from
+  [asp345/pi-copilot-auto](https://github.com/asp345/pi-copilot-auto)).
+- **`auto/auto`** — a local two-tier router: a cheap flash model and a strong pro model, switched by thinking level
+  and a difficulty classifier.
 
 ## Install
 
-From npm after publication:
-
 ```sh
-pi install npm:pi-copilot-auto
+pi install git:github.com/tscuite/pi-auto
 ```
 
-From GitHub after the repository is published:
+Or for a one-off test without changing settings:
 
 ```sh
-pi install git:github.com/asp345/pi-copilot-auto
+pi -e .
 ```
 
-From a local checkout:
+Restart pi after installation, open `/model`, and select `github-copilot/auto` or `auto/auto`.
 
-```sh
-pi install /absolute/path/to/pi-copilot-auto
-```
+## github-copilot/auto
 
-For a one-off test without changing settings:
+Wraps pi's built-in `github-copilot` provider and adds:
 
-```sh
-pi -e /absolute/path/to/pi-copilot-auto
-```
+- `github-copilot/auto`, which asks Copilot to select a model for each user turn.
+- `github-copilot/auto-<model-id>` entries for models in the account's Auto pool. These entries keep the Auto session
+  protocol while forcing a specific pool model.
+- Automatic forwarding to the selected model's native API format, including Anthropic Messages, OpenAI Responses, and
+  OpenAI Completions.
 
-Restart pi after installation, open `/model`, and select `github-copilot/auto`.
+Requirements: pi 0.82.0 or later, a GitHub account with an active Copilot plan, and pi's built-in
+`github-copilot` authentication (`/login`).
+
+The extension creates a Copilot model session, sends the latest user prompt to Copilot's intent endpoint, and streams
+the request through the provider implementation matching the selected model. Session tokens are cached by pi session
+and refreshed before expiration. The Auto session and intent endpoints are GitHub Copilot implementation details and
+may change without notice.
+
+## auto/auto
+
+`auto/auto` (provider `auto`, model `auto`) lists as one virtual model and dispatches to the model pair configured in
+`ROUTERS` in [src/router-core.ts](src/router-core.ts). The default pair is
+`minimax-cn/DeepSeek-Flash` (flash) and `minimax-cn/MiniMax-M4` (pro); point it at other models by editing
+`ROUTERS`.
+
+Thinking levels are the router's own: `low` / `off` / `minimal` pin flash, `high` pins pro, and every other level
+(`medium`, `max`, …) lets a classifier rate the latest user message. Classifier failures fall back to pro (fail
+strong, never silently cheap). The classifier is `knowline/clef-flash` by default and must exist as a `classifier`
+model in your model catalog; `PI_ROUTER_CLASSIFIER=jev-1.13-free` selects `opencode/jev-1.13-free` instead.
+`PI_ROUTER_DEBUG=1` logs routing decisions to stderr.
+
+Other rules:
+
+- Tool follow-ups and retries stick to the model that handled the turn (prompt cache + thinking signature).
+- Once a turn goes pro, later auto turns stay pro on that session branch; an explicit `low` pin resets it.
+- A turn whose latest user message has an image pins flash for that turn only (the pro tier is text-only).
+- Compaction summaries and other `direct` requests run on flash.
+- The latest user message is redacted (`src/redact.ts`, using `~/.agents/redact.env`) before it is sent to the
+  classifier.
+
+The footer status dot shows the current tier: green = flash, orange = pro, blinking = classifying, hollow grey = the
+classifier failed (dispatched pro), dim dot = a non-auto model is selected.
 
 ## Development
 
@@ -54,42 +74,10 @@ npm run pack:check
 pi -e .
 ```
 
-`npm run check` verifies formatting, lint, types, and extension loading. The package has no runtime dependencies. Its two optional peer dependencies document the APIs supplied by pi, while development dependencies provide local checks. The package ships its TypeScript source directly because pi loads TypeScript extensions without a build step.
-
-CI runs the audit and checks on pushes and pull requests. Dependabot checks npm and GitHub Actions dependencies weekly.
-
-## Publishing
-
-The first release must be published manually because npm trusted publishing can only be configured after the package exists:
-
-```sh
-npm login
-npm publish
-```
-
-Then configure **Trusted Publisher** in the `pi-copilot-auto` package settings on npm:
-
-- Provider: GitHub Actions
-- Organization or user: `asp345`
-- Repository: `pi-copilot-auto`
-- Workflow filename: `publish.yml`
-- Allowed action: `npm publish`
-
-Future releases are published with npm OIDC authentication and automatic provenance. Bump the version, push the commit and tag, then create a GitHub Release for that tag:
-
-```sh
-npm version patch
-git push origin main --follow-tags
-gh release create "v$(node --print "require('./package.json').version")" --generate-notes
-```
-
-The release workflow rejects a tag that does not match the version in `package.json`.
-
-## How it works
-
-The extension wraps pi's built-in `github-copilot` provider. It creates a Copilot model session, sends the latest user prompt to Copilot's intent endpoint, and streams the request through the provider implementation matching the selected model. Session tokens are cached by pi session and refreshed before expiration.
-
-The Auto session and intent endpoints are GitHub Copilot implementation details and may change without notice.
+`npm run check` verifies formatting, lint, types, unit tests (`npm run test`, pure routing logic in
+`tests/router.test.mjs`), and extension loading. The package has no runtime dependencies. Its two optional peer
+dependencies document the APIs supplied by pi, while development dependencies provide local checks. The package ships
+its TypeScript source directly because pi loads TypeScript extensions without a build step.
 
 ## License
 
